@@ -14,6 +14,7 @@ from orders import (
     cancel_order,
     change_order_status,
     find_order_by_id,
+    format_order_details,
 )
 
 
@@ -188,6 +189,7 @@ def test_saves_manual_refund_information_for_prepaid_order(status, payment_metho
         ("NEW", "TRANSFER"),
         ("NEW", "CARD"),
         ("NEW", "CASH_ON_DELIVERY"),
+        ("PAID", "CASH_ON_DELIVERY"),
         ("PROCESSING", "CASH_ON_DELIVERY"),
     ],
 )
@@ -197,6 +199,25 @@ def test_does_not_add_refund_information_in_other_cases(status, payment_method):
     cancel_order(order)
 
     assert "manual_refund_required" not in order
+
+
+@pytest.mark.parametrize(
+    "payment_method, is_refund_visible",
+    [("CARD", True), ("TRANSFER", True), ("CASH_ON_DELIVERY", False)],
+)
+def test_order_details_show_required_manual_refund(payment_method, is_refund_visible):
+    customer = {
+        "id": "CUS-001",
+        "first_name": "Anna",
+        "last_name": "Nowak",
+        "email": "anna@example.com",
+    }
+    order = make_order("PAID", payment_method)
+
+    cancel_order(order)
+    details = format_order_details(order, customer, [])
+
+    assert ("Wymagany ręczny zwrot środków: TAK" in details) is is_refund_visible
 
 
 # AC9 - zachowanie danych historycznych
