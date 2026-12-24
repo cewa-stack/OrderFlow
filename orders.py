@@ -10,20 +10,20 @@ from validation import require_choice, validate_order_items
 
 
 ORDERS_FILE = "orders.json"
+CANCELLED_STATUS = "CANCELLED"
 KNOWN_ORDER_STATUSES = [
     "NEW",
     "PAID",
     "PROCESSING",
     "SHIPPED",
     "DELIVERED",
-    "CANCELLED",
+    CANCELLED_STATUS,
 ]
 MANAGEABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING", "SHIPPED", "DELIVERED"]
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
 
 # Reguły anulowania ustalone podczas refinementu z Product Ownerem.
-CANCELLED_STATUS = "CANCELLED"
 CANCELLABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING"]
 CANCELLATION_TIME_LIMITS = {
     "PAID": timedelta(minutes=30),
@@ -119,7 +119,7 @@ def change_order_status(order, new_status):
         MANAGEABLE_ORDER_STATUSES,
         "Status zamówienia",
     )
-    if order["status"] == "CANCELLED":
+    if order["status"] == CANCELLED_STATUS:
         raise ValueError("Statusu zamówienia anulowanego nie można zmienić.")
 
     order["status"] = normalized_status
@@ -207,13 +207,20 @@ def format_order_details(order, customer, products):
         f'Status: {order["status"]}',
         f'Płatność: {order["payment_method"]}',
         f'Dostawa: {order["delivery_method"]}',
-        "",
-        "Klient:",
-        f'  {get_customer_name(customer)} ({customer["id"]})',
-        f'  {customer["email"]}',
-        "",
-        "Produkty:",
     ]
+    if order.get("manual_refund_required"):
+        lines.append("Wymagany ręczny zwrot środków: TAK")
+
+    lines.extend(
+        [
+            "",
+            "Klient:",
+            f'  {get_customer_name(customer)} ({customer["id"]})',
+            f'  {customer["email"]}',
+            "",
+            "Produkty:",
+        ]
+    )
 
     for item in order["items"]:
         product = product_index.get(item["product_id"])
