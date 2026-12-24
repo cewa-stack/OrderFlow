@@ -20,7 +20,7 @@ Po sklonowaniu repozytorium utwórz wirtualne środowisko i zainstaluj zależno�
 
 Windows PowerShell:
 
-```
+```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -28,7 +28,7 @@ python -m pip install -r requirements.txt
 
 Linux lub macOS:
 
-```
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -40,7 +40,7 @@ Jedyną zależnością deweloperską projektu jest `pytest`.
 
 W aktywnym środowisku wirtualnym wykonaj w katalogu głównym projektu:
 
-```
+```bash
 python main.py
 ```
 
@@ -60,7 +60,8 @@ pozycje, ceny i data utworzenia pozostają bez zmian.
 - `SHIPPED`, `DELIVERED` i `CANCELLED` nie mogą zostać anulowane.
 - Po anulowaniu zamówienia z płatnością `CARD` lub `TRANSFER` w statusie `PAID`
   lub `PROCESSING` system informuje o wymaganym ręcznym zwrocie środków
-  i zapisuje w zamówieniu pole `manual_refund_required`.
+  i zapisuje w zamówieniu pole `manual_refund_required`. Informacja jest potem
+  widoczna w szczegółach zamówienia.
 
 Reguły znajdują się w stałych na początku modułu `orders.py`.
 
@@ -68,7 +69,7 @@ Reguły znajdują się w stałych na początku modułu `orders.py`.
 
 Pełny zestaw testów uruchom poleceniem:
 
-```
+```bash
 python -m pytest
 ```
 
