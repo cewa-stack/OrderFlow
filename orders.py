@@ -1,5 +1,7 @@
 """Podstawowe operacje na zamówieniach."""
 
+from datetime import datetime, timedelta
+
 from customers import get_customer_name
 from products import format_price
 from storage import load_json, save_json
@@ -19,6 +21,25 @@ KNOWN_ORDER_STATUSES = [
 MANAGEABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING", "SHIPPED", "DELIVERED"]
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
+
+# Reguły anulowania ustalone podczas refinementu z Product Ownerem.
+CANCELLED_STATUS = "CANCELLED"
+CANCELLABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING"]
+CANCELLATION_TIME_LIMITS = {
+    "PAID": timedelta(minutes=30),
+    "PROCESSING": timedelta(minutes=15),
+}
+# Zamówienie NEW nie ma jeszcze zarejestrowanej płatności, więc nie wymaga zwrotu.
+MANUAL_REFUND_PAYMENT_METHODS = ["CARD", "TRANSFER"]
+MANUAL_REFUND_STATUSES = ["PAID", "PROCESSING"]
+CANCELLATION_REFUSAL_MESSAGES = {
+    "SHIPPED": (
+        "Anulowanie jest niedozwolone, ponieważ zamówienie przekazano "
+        "do procesu dostawy."
+    ),
+    "DELIVERED": "Anulowanie jest niedozwolone dla zamówienia dostarczonego.",
+    CANCELLED_STATUS: "Zamówienie jest już anulowane. Dane nie zostały zmienione.",
+}
 
 
 def load_orders():
@@ -102,6 +123,59 @@ def change_order_status(order, new_status):
         raise ValueError("Statusu zamówienia anulowanego nie można zmienić.")
 
     order["status"] = normalized_status
+
+
+def get_order_age(order):
+    """Zwraca czas od utworzenia zamówienia z dokładnością do sekundy.
+
+    Data utworzenia jest zapisywana bez ułamków sekund, dlatego są one pomijane
+    także w bieżącym czasie. Bez tego granica limitu wypadałaby za wcześnie.
+    """
+    current_datetime = get_current_datetime().replace(microsecond=0)
+    try:
+        order_age = current_datetime - datetime.fromisoformat(order["created_at"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("Zamówienie ma niepoprawną datę utworzenia.") from error
+
+    if order_age < timedelta(0):
+        raise ValueError("Data utworzenia zamówienia jest późniejsza niż bieżący czas.")
+    return order_age
+
+
+def validate_order_cancellation(order):
+    """Sprawdza, czy zamówienie można anulować; przy odmowie zgłasza ValueError."""
+    status = order["status"]
+    if status in CANCELLATION_REFUSAL_MESSAGES:
+        raise ValueError(CANCELLATION_REFUSAL_MESSAGES[status])
+    if status not in CANCELLABLE_ORDER_STATUSES:
+        raise ValueError(f"Anulowanie jest niedozwolone dla statusu {status}.")
+
+    time_limit = CANCELLATION_TIME_LIMITS.get(status)
+    if time_limit is not None and get_order_age(order) > time_limit:
+        limit_minutes = int(time_limit.total_seconds() // 60)
+        raise ValueError(
+            f"Anulowanie jest niedozwolone, ponieważ od utworzenia zamówienia "
+            f"{status} minęło więcej niż {limit_minutes} minut."
+        )
+
+
+def requires_manual_refund(order):
+    """Sprawdza, czy anulowanie zamówienia wymaga ręcznego zwrotu środków."""
+    return (
+        order["payment_method"] in MANUAL_REFUND_PAYMENT_METHODS
+        and order["status"] in MANUAL_REFUND_STATUSES
+    )
+
+
+def cancel_order(order):
+    """Anuluje zamówienie i w razie potrzeby zapisuje w nim wymagany ręczny zwrot.
+
+    Przy odmowie zgłasza ValueError, a zamówienie pozostaje bez zmian.
+    """
+    validate_order_cancellation(order)
+    if requires_manual_refund(order):
+        order["manual_refund_required"] = True
+    order["status"] = CANCELLED_STATUS
 
 
 def sort_orders_by_date(orders, descending=True):
