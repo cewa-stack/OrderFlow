@@ -7,6 +7,7 @@ from orders import (
     PAYMENT_METHODS,
     add_order,
     build_order_item,
+    cancel_order,
     change_order_status,
     create_order,
     display_order_details,
@@ -15,6 +16,7 @@ from orders import (
     find_order_by_id,
     load_orders,
     save_orders,
+    validate_order_cancellation,
 )
 from products import (
     display_products,
@@ -36,6 +38,7 @@ def show_menu():
     print("3. Utwórz zamówienie")
     print("4. Zmień status zamówienia")
     print("5. Raport zamówień")
+    print("6. Anuluj zamówienie")
     print("0. Zakończ")
     print("-" * 44)
 
@@ -214,6 +217,50 @@ def handle_status_change():
     print(f'Status zamówienia {order["id"]} zmieniono na {new_status}.\n')
 
 
+def handle_order_cancellation():
+    """Obsługuje anulowanie zamówienia po potwierdzeniu przez pracownika."""
+    order_id = input("Podaj ID zamówienia do anulowania: ").strip()
+    if not is_valid_identifier(order_id, "ORD"):
+        print("ID zamówienia powinno mieć format ORD-0001.\n")
+        return
+
+    orders = load_orders()
+    order = find_order_by_id(orders, order_id)
+    if order is None:
+        print(f"Nie znaleziono zamówienia o ID {order_id.upper()}.\n")
+        return
+
+    print(
+        f'Zamówienie {order["id"]}: status {order["status"]}, '
+        f'płatność {order["payment_method"]}, wartość {format_price(order["total"])}.'
+    )
+    try:
+        validate_order_cancellation(order)
+    except ValueError as error:
+        print(f"{error}\n")
+        return
+
+    confirmation = input("Czy na pewno anulować to zamówienie? (T/N): ").strip().upper()
+    if confirmation != "T":
+        print("Anulowanie przerwane. Zamówienie nie zostało zmienione.\n")
+        return
+
+    try:
+        cancel_order(order)
+    except ValueError as error:
+        print(f"{error}\n")
+        return
+
+    save_orders(orders)
+    print(f'Zamówienie {order["id"]} zostało anulowane (status CANCELLED).')
+    if order.get("manual_refund_required"):
+        print(
+            f'UWAGA: wymagany jest ręczny zwrot środków (płatność {order["payment_method"]}). '
+            "OrderFlow nie wykonuje go automatycznie."
+        )
+    print()
+
+
 def handle_order_report():
     """Obsługuje wyświetlenie podsumowania zamówień."""
     show_section("RAPORT ZAMÓWIEŃ", 50)
@@ -228,6 +275,7 @@ def main():
         "3": handle_order_creation,
         "4": handle_status_change,
         "5": handle_order_report,
+        "6": handle_order_cancellation,
     }
 
     while True:

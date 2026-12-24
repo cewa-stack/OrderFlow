@@ -48,6 +48,23 @@ Menu prowadzi przez dostępne operacje. Identyfikatory mają format `ORD-0001`,
 `CUS-001` oraz `PRD-001`. Nowe zamówienie otrzymuje status `NEW`, a jego ceny
 jednostkowe są kopiowane z bieżącego katalogu produktów.
 
+## Anulowanie zamówienia
+
+Opcja `6. Anuluj zamówienie` zmienia status zamówienia na `CANCELLED` po
+potwierdzeniu przez pracownika. Zamówienie nie jest usuwane, a jego klient,
+pozycje, ceny i data utworzenia pozostają bez zmian.
+
+- `NEW` można anulować bez ograniczenia czasu.
+- `PAID` można anulować do 30 minut od utworzenia zamówienia, a `PROCESSING`
+  do 15 minut. Dokładna wartość limitu jest jeszcze dozwolona.
+- `SHIPPED`, `DELIVERED` i `CANCELLED` nie mogą zostać anulowane.
+- Po anulowaniu zamówienia z płatnością `CARD` lub `TRANSFER` w statusie `PAID`
+  lub `PROCESSING` system informuje o wymaganym ręcznym zwrocie środków
+  i zapisuje w zamówieniu pole `manual_refund_required`. Informacja jest potem
+  widoczna w szczegółach zamówienia.
+
+Reguły znajdują się w stałych na początku modułu `orders.py`.
+
 ## Uruchamianie testów
 
 Pełny zestaw testów uruchom poleceniem:
@@ -74,6 +91,7 @@ OrderFlow/
 │   ├── customers.json
 │   └── products.json
 ├── tests/
+│   ├── test_order_cancellation.py
 │   ├── test_orders.py
 │   └── test_validation.py
 ├── pytest.ini
